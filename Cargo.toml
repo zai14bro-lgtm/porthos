@@ -1,6 +1,6 @@
 [package]
 name = "porthos"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "¡The First CLI PROJECT FOR KILLING PORTS IN RUST Vibecoded in spanish and english Version: 0.1 beta"
 repository = "https://github.com/zai14bro-lgtm/porthos"

@@ -1,3 +1,4 @@
+mod i18n;
 mod model;
 mod sys;
 mod ui;
@@ -8,7 +9,7 @@ use std::time::Duration;
 use model::{Entry, Proto, State};
 use ui::Ui;
 
-const VERSION: &str = "0.1.0";
+const VERSION: &str = "0.1.1";
 
 #[derive(Default)]
 struct Flags {
@@ -28,7 +29,13 @@ fn main() -> ExitCode {
 fn run(raw: Vec<String>) -> ExitCode {
     let mut flags = Flags::default();
     let mut pos: Vec<String> = Vec::new();
-    for a in &raw {
+    let mut lang_choice: Option<i18n::Lang> = None;
+    let mut bad_lang: Option<String> = None;
+    let mut unknown_opt: Option<String> = None;
+
+    let mut i = 0;
+    while i < raw.len() {
+        let a = &raw[i];
         match a.as_str() {
             "-h" | "--help" => flags.help = true,
             "-V" | "--version" => flags.version = true,
@@ -36,12 +43,46 @@ fn run(raw: Vec<String>) -> ExitCode {
             "--json" => flags.json = true,
             "--no-color" => flags.no_color = true,
             "--color" => flags.force_color = true,
-            s if s.starts_with('-') && s != "-" => {
-                eprintln!("  error: unknown option '{s}' (try: porthos --help)");
-                return ExitCode::from(2);
+            "-l" | "--lang" => {
+                i += 1;
+                match raw.get(i) {
+                    Some(v) => match i18n::Lang::parse(v) {
+                        Some(l) => lang_choice = Some(l),
+                        None => bad_lang = Some(v.clone()),
+                    },
+                    None => bad_lang = Some(String::new()),
+                }
             }
+            s if s.starts_with("--lang=") => {
+                let v = &s[7..];
+                match i18n::Lang::parse(v) {
+                    Some(l) => lang_choice = Some(l),
+                    None => bad_lang = Some(v.to_string()),
+                }
+            }
+            s if s.starts_with('-') && s != "-" => unknown_opt = Some(a.clone()),
             _ => pos.push(a.clone()),
         }
+        i += 1;
+    }
+
+    let lang = lang_choice.unwrap_or_else(i18n::Lang::from_env);
+    let s = lang.strings();
+
+    if let Some(opt) = unknown_opt {
+        eprintln!(
+            "  error: {} '{}' ({})",
+            s.err_unknown_option, opt, s.try_help
+        );
+        return ExitCode::from(2);
+    }
+    if let Some(v) = bad_lang {
+        if v.is_empty() {
+            eprintln!("  error: {} — --lang <en|es>", s.err_bad_lang);
+        } else {
+            eprintln!("  error: {} — '{}'", s.err_bad_lang, v);
+        }
+        return ExitCode::from(2);
     }
 
     let tty = sys::term_init();
@@ -53,7 +94,7 @@ fn run(raw: Vec<String>) -> ExitCode {
         tty && std::env::var_os("NO_COLOR").is_none()
     };
     let width = sys::term_width().unwrap_or(100).clamp(48, 120);
-    let ui = Ui::new(color, width);
+    let ui = Ui::new(color, width, lang);
 
     if flags.help || matches!(pos.first().map(String::as_str), Some("help")) {
         ui.help();
@@ -68,23 +109,23 @@ fn run(raw: Vec<String>) -> ExitCode {
         [] => cmd_list(&ui, &flags),
         [p] if p == "list" || p == "ls" => cmd_list(&ui, &flags),
         [cmd] if cmd == "kill" || cmd == "k" => {
-            ui.usage_error("missing port — usage: porthos kill <port>");
+            ui.usage_error(s.err_missing_port);
             ExitCode::from(2)
         }
         [cmd, port] if cmd == "kill" || cmd == "k" => cmd_kill(&ui, &flags, port),
         [p] => match parse_port(p) {
             Ok(port) => cmd_inspect(&ui, port),
             Err(_) if p.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false) => {
-                ui.usage_error(&format!("invalid port '{p}' (expected 1-65535)"));
+                ui.usage_error(&ui.invalid_port_error(p));
                 ExitCode::from(2)
             }
             Err(_) => {
-                ui.usage_error(&format!("unknown command '{p}'"));
+                ui.usage_error(&format!("{} '{}'", s.err_unknown_command, p));
                 ExitCode::from(2)
             }
         },
         _ => {
-            ui.usage_error("too many arguments");
+            ui.usage_error(s.err_too_many);
             ExitCode::from(2)
         }
     }
@@ -156,7 +197,7 @@ fn cmd_kill(ui: &Ui, flags: &Flags, port_raw: &str) -> ExitCode {
     let port = match parse_port(port_raw) {
         Ok(p) => p,
         Err(_) => {
-            ui.usage_error(&format!("invalid port '{port_raw}' (expected 1-65535)"));
+            ui.usage_error(&ui.invalid_port_error(port_raw));
             return ExitCode::from(2);
         }
     };
@@ -184,7 +225,7 @@ fn cmd_kill(ui: &Ui, flags: &Flags, port_raw: &str) -> ExitCode {
     }
 
     ui.kill_preview(port, &targets);
-    if !flags.yes && !ui.confirm("terminate? [y/N] ›") {
+    if !flags.yes && !ui.confirm() {
         ui.cancelled();
         return ExitCode::from(1);
     }

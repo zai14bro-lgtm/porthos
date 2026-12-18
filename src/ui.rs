@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::io::{BufRead, Write};
 
+use crate::i18n::{Lang, Strings};
 use crate::model::{Entry, Proto, State};
 use crate::VERSION;
 
@@ -28,11 +29,16 @@ const LOGO: [&str; 6] = [
 pub struct Ui {
     color: bool,
     width: usize,
+    s: &'static Strings,
 }
 
 impl Ui {
-    pub fn new(color: bool, width: usize) -> Self {
-        Self { color, width }
+    pub fn new(color: bool, width: usize, lang: Lang) -> Self {
+        Self {
+            color,
+            width,
+            s: lang.strings(),
+        }
     }
 
     fn paint(&self, s: &str, rgb: Rgb, bold: bool) -> String {
@@ -51,30 +57,39 @@ impl Ui {
         eprintln!("  {} {}", self.paint("✗", RED, true), self.paint(msg, RED, false));
     }
 
+    pub fn invalid_port_error(&self, raw: &str) -> String {
+        format!(
+            "{} '{}' ({})",
+            self.s.err_invalid_port, raw, self.s.err_port_range
+        )
+    }
+
     pub fn usage_error(&self, msg: &str) {
         eprintln!(
             "  {} {}",
             self.paint("✗", RED, true),
             self.paint(msg, PALE, false)
         );
-        eprintln!("  {}", self.paint("try: porthos --help", DIM, false));
+        eprintln!("  {}", self.paint(self.s.try_help, DIM, false));
     }
 
     pub fn not_found(&self, port: u16, for_kill: bool) {
         println!();
         if for_kill {
             println!(
-                "  {} nothing is listening on port {}",
+                "  {} {} {}",
                 self.paint("✗", RED, true),
+                self.paint(self.s.not_found_kill, PALE, false),
                 self.paint(&port.to_string(), NEON, true)
             );
         } else {
             println!(
-                "  {} nothing is camping on port {}",
+                "  {} {} {}",
                 self.paint("✗", YELLOW, true),
+                self.paint(self.s.not_found_inspect, PALE, false),
                 self.paint(&port.to_string(), NEON, true)
             );
-            println!("  {}", self.paint("it's free. suspiciously free.", DIM, false));
+            println!("  {}", self.paint(self.s.not_found_sub, DIM, false));
         }
     }
 
@@ -90,9 +105,12 @@ impl Ui {
             println!("  {}", self.paint("PORTHOS", NEON, true));
         }
         println!();
-        let tag = "what's eating your ports?";
+        let tag = self.s.tagline;
         let ver = format!("v{VERSION}");
-        let pad = self.width.saturating_sub(2 + tag.len() + 2 + ver.len() + 2).max(2);
+        let pad = self
+            .width
+            .saturating_sub(2 + tag.chars().count() + 2 + ver.len() + 2)
+            .max(2);
         println!(
             "  {}{}{}",
             self.paint(tag, PALE, true),
@@ -106,10 +124,7 @@ impl Ui {
         println!();
 
         if entries.is_empty() {
-            println!(
-                "  {}",
-                self.paint("no ports listening. either you're safe, or nothing's running.", DIM, false)
-            );
+            println!("  {}", self.paint(self.s.empty_list, DIM, false));
             println!();
             self.footer();
             return;
@@ -120,25 +135,31 @@ impl Ui {
             "  {} {} {} {} {} {}",
             self.paint("▸", NEON, true),
             self.paint(&entries.len().to_string(), PALE, true),
-            self.paint("listening", DIM, false),
+            self.paint(self.s.listening, DIM, false),
             self.paint("·", GRID, true),
             self.paint(&procs.len().to_string(), PALE, true),
-            self.paint("processes", DIM, false)
+            self.paint(self.s.processes, DIM, false)
         );
         println!();
+
+        let h_port = self.s.col_port.chars().count();
+        let h_proto = self.s.col_proto.chars().count();
+        let h_pid = self.s.col_pid.chars().count();
+        let h_proc = self.s.col_process.chars().count();
 
         let w_port = entries
             .iter()
             .map(|e| e.port.to_string().len())
             .max()
             .unwrap_or(4)
-            .max(4);
-        let w_proto = 5usize;
+            .max(h_port);
+        let w_proto = h_proto.max(5);
         let w_pid = entries
             .iter()
             .map(|e| e.pid.to_string().len())
             .max()
             .unwrap_or(3)
+            .max(h_pid)
             .max(3);
 
         let mut w_bind = entries
@@ -157,10 +178,11 @@ impl Ui {
             .map(|e| e.process.chars().count())
             .max()
             .unwrap_or(7)
-            .max(7)
+            .max(h_proc)
+            .max(8)
             .min(32);
         let avail_proc = self.width.saturating_sub(fixed + w_bind);
-        let w_proc = max_proc.min(avail_proc).max(8);
+        let w_proc = max_proc.min(avail_proc).max(h_proc).max(8);
 
         let cell_right = |s: &str, w: usize, rgb: Rgb, bold: bool| -> String {
             let pad = w.saturating_sub(s.chars().count());
@@ -174,11 +196,11 @@ impl Ui {
 
         println!(
             "  {}  {}  {}  {}  {}",
-            cell_right("PORT", w_port, GREEN, true),
-            cell_left("PROTO", w_proto, GREEN, true),
-            cell_left("BIND", w_bind, GREEN, true),
-            cell_right("PID", w_pid, GREEN, true),
-            cell_left("PROCESS", w_proc, GREEN, true)
+            cell_right(self.s.col_port, w_port, GREEN, true),
+            cell_left(self.s.col_proto, w_proto, GREEN, true),
+            cell_left(self.s.col_bind, w_bind, GREEN, true),
+            cell_right(self.s.col_pid, w_pid, GREEN, true),
+            cell_left(self.s.col_process, w_proc, GREEN, true)
         );
         let rule = format!(
             "  {}  {}  {}  {}  {}",
@@ -214,9 +236,9 @@ impl Ui {
             "  {} {}  {}    {}  {}",
             self.paint("▸", NEON, true),
             self.paint("porthos <port>", GREEN, true),
-            self.paint("inspect", DIM, false),
+            self.paint(self.s.footer_inspect, DIM, false),
             self.paint("porthos kill <port>", GREEN, true),
-            self.paint("free it", DIM, false)
+            self.paint(self.s.footer_free, DIM, false)
         );
     }
 
@@ -235,7 +257,7 @@ impl Ui {
         };
         let blank = format!("  {side}{}{side}", " ".repeat(inner));
 
-        let title = format!(" PORT {port} ");
+        let title = format!(" {} {port} ", self.s.col_port);
         let dash = bw.saturating_sub(3 + title.chars().count());
         println!(
             "  {}{}{}{}",
@@ -246,8 +268,8 @@ impl Ui {
         );
         println!("{blank}");
 
-        let sec = self.paint("SOCKETS", GREEN, true);
-        println!("{}", line(7, &sec));
+        let sec = self.paint(self.s.sockets, GREEN, true);
+        println!("{}", line(self.s.sockets.chars().count(), &sec));
 
         let bind_w = hits
             .iter()
@@ -286,8 +308,8 @@ impl Ui {
         }
 
         println!("{blank}");
-        let sec = self.paint("PROCESS", GREEN, true);
-        println!("{}", line(7, &sec));
+        let sec = self.paint(self.s.process_section, GREEN, true);
+        println!("{}", line(self.s.process_section.chars().count(), &sec));
 
         for (i, (pid, name, path)) in procs.iter().enumerate() {
             if i > 0 {
@@ -296,13 +318,22 @@ impl Ui {
             let lbl = |l: &str| self.paint(&pad_right(l, 7), DIM, false);
             let pid_s = pid.to_string();
             let pid_v = self.paint(&pid_s, PALE, true);
-            println!("{}", line(7 + 1 + pid_s.chars().count(), &format!("{} {}", lbl("pid"), pid_v)));
+            println!(
+                "{}",
+                line(
+                    7 + 1 + pid_s.chars().count(),
+                    &format!("{} {}", lbl(self.s.lbl_pid), pid_v)
+                )
+            );
 
             let name_f = fit(name, max_val);
             let name_v = self.paint(&name_f, PALE, false);
             println!(
                 "{}",
-                line(7 + 1 + name_f.chars().count(), &format!("{} {}", lbl("name"), name_v))
+                line(
+                    7 + 1 + name_f.chars().count(),
+                    &format!("{} {}", lbl(self.s.lbl_name), name_v)
+                )
             );
 
             if let Some(p) = path {
@@ -310,7 +341,10 @@ impl Ui {
                 let pv = self.paint(&pf, DIM, false);
                 println!(
                     "{}",
-                    line(7 + 1 + pf.chars().count(), &format!("{} {}", lbl("path"), pv))
+                    line(
+                        7 + 1 + pf.chars().count(),
+                        &format!("{} {}", lbl(self.s.lbl_path), pv)
+                    )
                 );
             }
         }
@@ -326,7 +360,7 @@ impl Ui {
         println!(
             "  {} {}  {}",
             self.paint("▸", NEON, true),
-            self.paint("free it:", DIM, false),
+            self.paint(self.s.free_it, DIM, false),
             self.paint(&format!("porthos kill {port}"), GREEN, true)
         );
     }
@@ -342,7 +376,7 @@ impl Ui {
         let blank = format!("  {side}{}{side}", " ".repeat(inner));
         let max_val = inner.saturating_sub(2 + 7 + 1 + 1).max(16);
 
-        let title = " TARGET ";
+        let title = self.s.target_title;
         let dash = bw.saturating_sub(3 + title.chars().count());
         println!(
             "  {}{}{}{}",
@@ -363,7 +397,7 @@ impl Ui {
                 "{}",
                 line(
                     7 + 1 + port_s.chars().count(),
-                    &format!("{} {}", lbl("port"), self.paint(&port_s, NEON, true))
+                    &format!("{} {}", lbl(self.s.lbl_port), self.paint(&port_s, NEON, true))
                 )
             );
             let pid_s = pid.to_string();
@@ -371,7 +405,7 @@ impl Ui {
                 "{}",
                 line(
                     7 + 1 + pid_s.chars().count(),
-                    &format!("{} {}", lbl("pid"), self.paint(&pid_s, PALE, true))
+                    &format!("{} {}", lbl(self.s.lbl_pid), self.paint(&pid_s, PALE, true))
                 )
             );
             let name_f = fit(name, max_val);
@@ -379,7 +413,7 @@ impl Ui {
                 "{}",
                 line(
                     7 + 1 + name_f.chars().count(),
-                    &format!("{} {}", lbl("name"), self.paint(&name_f, PALE, false))
+                    &format!("{} {}", lbl(self.s.lbl_name), self.paint(&name_f, PALE, false))
                 )
             );
         }
@@ -393,8 +427,12 @@ impl Ui {
         );
     }
 
-    pub fn confirm(&self, prompt: &str) -> bool {
-        print!("  {} {} ", self.paint("?", NEON, true), self.paint(prompt, PALE, false));
+    pub fn confirm(&self) -> bool {
+        print!(
+            "  {} {} ",
+            self.paint("?", NEON, true),
+            self.paint(self.s.confirm_prompt, PALE, false)
+        );
         let _ = std::io::stdout().flush();
         let mut line = String::new();
         match std::io::stdin().lock().read_line(&mut line) {
@@ -407,7 +445,11 @@ impl Ui {
     }
 
     pub fn cancelled(&self) {
-        println!("  {} {}", self.paint("✗", RED, true), self.paint("aborted — nothing was killed", DIM, false));
+        println!(
+            "  {} {}",
+            self.paint("✗", RED, true),
+            self.paint(self.s.aborted, DIM, false)
+        );
     }
 
     pub fn kill_ok(&self, pid: u32, name: &str) {
@@ -416,7 +458,7 @@ impl Ui {
             self.paint("✓", NEON, true),
             self.paint(&pid.to_string(), PALE, true),
             self.paint(name, PALE, false),
-            self.paint("terminated", DIM, false)
+            self.paint(self.s.terminated, DIM, false)
         );
     }
 
@@ -433,17 +475,19 @@ impl Ui {
     pub fn kill_epilogue(&self, port: u16, freed: bool) {
         if freed {
             println!(
-                "  {} port {} {}",
+                "  {} {} {} {}",
                 self.paint("✓", NEON, true),
+                self.paint(self.s.lbl_port, DIM, false),
                 self.paint(&port.to_string(), NEON, true),
-                self.paint("is free", DIM, false)
+                self.paint(self.s.is_free, DIM, false)
             );
         } else {
             println!(
-                "  {} port {} {}",
+                "  {} {} {} {}",
                 self.paint("!", YELLOW, true),
+                self.paint(self.s.lbl_port, DIM, false),
                 self.paint(&port.to_string(), YELLOW, true),
-                self.paint("still looks busy", DIM, false)
+                self.paint(self.s.still_busy, DIM, false)
             );
         }
     }
@@ -453,7 +497,7 @@ impl Ui {
             "  {} {}  {}",
             self.paint("porthos", NEON, true),
             self.paint(&format!("v{VERSION}"), DIM, false),
-            self.paint("— what's eating your ports?", PALE, false)
+            self.paint(self.s.help_title, PALE, false)
         );
 
         let section = |t: &str| {
@@ -475,24 +519,20 @@ impl Ui {
             );
         };
 
-        section("USAGE");
-        cmd("porthos", "list listening TCP + UDP sockets");
-        cmd("porthos <port>", "inspect who's holding a port");
-        cmd("porthos kill <port>", "terminate whoever holds a port");
+        section(self.s.help_usage);
+        for &(c, d) in self.s.usage {
+            cmd(c, d);
+        }
 
-        section("OPTIONS");
-        opt("-y, --yes", "don't ask before killing");
-        opt("--json", "machine-readable output (with list)");
-        opt("--no-color", "disable ANSI colors (also honors NO_COLOR)");
-        opt("--color", "force ANSI colors");
-        opt("-h, --help", "show this help");
-        opt("-V, --version", "show version");
+        section(self.s.help_options);
+        for &(c, d) in self.s.options {
+            opt(c, d);
+        }
 
-        section("EXAMPLES");
-        cmd("porthos", "what's on my ports?");
-        cmd("porthos 3000", "who's holding 3000?");
-        cmd("porthos kill 3000 -y", "free port 3000, no questions");
-        cmd("porthos list --json", "pipe it into jq");
+        section(self.s.help_examples);
+        for &(c, d) in self.s.examples {
+            cmd(c, d);
+        }
         println!();
     }
 }

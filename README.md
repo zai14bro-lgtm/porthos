@@ -8,9 +8,9 @@ A tiny, hacker-minimalist port inspector & killer for your terminal.
 
 > ¡The First CLI PROJECT FOR KILLING PORTS IN RUST Vibecoded in spanish and english Version: 0.1 beta
 
-Pure Rust · single binary · zero dependencies · ~330 KB · **vibe coded**
+Pure Rust · single binary · zero dependencies · ~340 KB · **vibe coded**
 
-[![vibe coded](https://img.shields.io/badge/vibe%20coded-yes-39FF14?style=flat-square)](https://github.com/zai14bro-lgtm/porthos) [![beta](https://img.shields.io/badge/status-beta-FFD666?style=flat-square)](https://github.com/zai14bro-lgtm/porthos)
+[![vibe coded](https://img.shields.io/badge/vibe%20coded-yes-39FF14?style=flat-square)](https://github.com/zai14bro-lgtm/porthos) [![beta](https://img.shields.io/badge/status-beta-FFD666?style=flat-square)](https://github.com/zai14bro-lgtm/porthos) [![Español](https://img.shields.io/badge/README-Espa%C3%B1ol-00e88c?style=flat-square)](README.es.md)
 
 </div>
 
@@ -21,6 +21,8 @@ Pure Rust · single binary · zero dependencies · ~330 KB · **vibe coded**
 No `netstat` archaeology. No `lsof` flags. No `EADDRINUSE` rage.
 
 ## Demo
+
+![porthos --lang es](assets/discord-demo.png)
 
 ```text
 $ porthos
@@ -34,7 +36,7 @@ $ porthos
   ██║     ╚██████╔╝██║  ██║   ██║   ██║  ██║╚██████╔╝███████║
   ╚═╝      ╚═════╝ ╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝ ╚══════╝
 
-  what's eating your ports?                                  v0.1.0
+  what's eating your ports?                                  v0.1.1
 
   ▸ 8 listening · 5 processes
 
@@ -91,7 +93,8 @@ $ porthos kill 3000 -y
 - **Inspect a port** — `porthos 3000` gives you the sockets, owner, executable path and any live connections.
 - **Free a port** — `porthos kill 3000` asks once, kills cleanly, and verifies that the port is actually free.
 - **Script friendly** — `porthos list --json`, sane exit codes, and colors turn themselves off when piped.
-- **Actually tiny** — zero dependencies, no async runtime, no 20 MB bundle. One ~330 KB binary.
+- **Spanish & English** — `--lang es` (or `PORTHOS_LANG=es`, or auto-detects `LANG=es_*`). Defaults to English.
+- **Actually tiny** — zero dependencies, no async runtime, no 20 MB bundle. One ~340 KB binary.
 - **Hacker minimalist UI** — neon palette, thin rules, ASCII banner. Looks great in screenshots, stays out of your way.
 - **Cross-platform** — Windows (IP Helper API), Linux (`/proc`), macOS (`lsof`).
 - **No admin required** (unless the target process belongs to another user or the system).
@@ -145,6 +148,15 @@ porthos kill <port>      terminate whoever holds a port
 porthos list --json      machine-readable output
 ```
 
+### Language
+
+```sh
+porthos --lang es        interface in Spanish
+porthos --lang en        interface in English (default)
+PORTHOS_LANG=es porthos  also via environment variable
+LANG=es_ES.UTF-8 porthos or let it detect it automatically
+```
+
 ### Options
 
 | Flag | What it does |
@@ -153,6 +165,7 @@ porthos list --json      machine-readable output
 | `--json` | JSON output (use with `list`) |
 | `--no-color` | Disable ANSI colors (also honors `NO_COLOR`) |
 | `--color` | Force ANSI colors even when piped |
+| `--lang <en\|es>` | Interface language (`-l` also works) |
 | `-h`, `--help` | Show help |
 | `-V`, `--version` | Show version |
 
@@ -208,6 +221,7 @@ No crates were harmed in the making of this binary: `std` only, raw FFI where ne
 - [ ] State column in `list --all`
 - [ ] `--filter` by process or protocol
 - [ ] Optional `--json` for `inspect`
+- [x] Spanish (`--lang es`) and English (`--lang en`)
 
 Ideas and PRs are welcome. If you want to add a platform, keep it dependency-free if you can.
 

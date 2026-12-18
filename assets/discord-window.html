@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>porthos — captura para Discord</title>
+<style>
+  :root {
+    --neon: #39ff14;
+    --green: #00e88c;
+    --pale: #cdffdc;
+    --dim: #5c8a70;
+    --grid: #264436;
+    --cyan: #5eead4;
+    --yellow: #ffd666;
+    --red: #ff5c70;
+    --white: #ecfff2;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #000; }
+  body {
+    width: 1600px;
+    height: 1210px;
+    overflow: hidden;
+    font-family: "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+    color: var(--pale);
+    position: relative;
+    background:
+      radial-gradient(900px 520px at 18% -8%, rgba(57, 255, 20, 0.16), transparent 62%),
+      radial-gradient(760px 460px at 96% 106%, rgba(0, 232, 140, 0.14), transparent 60%),
+      #030605;
+  }
+  body::before {
+    content: "";
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.022) 0px,
+      rgba(255, 255, 255, 0.022) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    pointer-events: none;
+    z-index: 5;
+  }
+  body::after {
+    content: "";
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(57, 255, 20, 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(57, 255, 20, 0.045) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(ellipse at center, #000 30%, transparent 78%);
+    -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 78%);
+    pointer-events: none;
+    z-index: 1;
+  }
+  .stage {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    padding: 40px 60px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .window {
+    width: 1280px;
+    border-radius: 16px;
+    background: rgba(4, 9, 7, 0.96);
+    border: 1px solid rgba(0, 232, 140, 0.38);
+    box-shadow:
+      0 0 0 1px rgba(0, 0, 0, 0.9),
+      0 30px 80px rgba(0, 0, 0, 0.75),
+      0 0 70px rgba(57, 255, 20, 0.13),
+      inset 0 0 90px rgba(57, 255, 20, 0.035);
+    overflow: hidden;
+  }
+  .titlebar {
+    height: 50px;
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    background: linear-gradient(180deg, #0d1713 0%, #08100d 100%);
+    border-bottom: 1px solid rgba(0, 232, 140, 0.24);
+    position: relative;
+  }
+  .dots { display: flex; gap: 9px; align-items: center; }
+  .dot { width: 13px; height: 13px; border-radius: 50%; }
+  .dot.r { background: #ff5f57; box-shadow: 0 0 8px rgba(255, 95, 87, 0.5); }
+  .dot.y { background: #febc2e; box-shadow: 0 0 8px rgba(254, 188, 46, 0.45); }
+  .dot.g { background: #28c840; box-shadow: 0 0 8px rgba(40, 200, 64, 0.45); }
+  .title {
+    position: absolute; left: 0; right: 0;
+    text-align: center;
+    font-size: 15px;
+    letter-spacing: 0.06em;
+    color: #7fb89e;
+    pointer-events: none;
+  }
+  .title b { color: var(--neon); font-weight: 600; }
+  .tab-badge {
+    margin-left: auto;
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    color: var(--green);
+    border: 1px solid rgba(0, 232, 140, 0.35);
+    border-radius: 999px;
+    padding: 4px 12px;
+    background: rgba(0, 232, 140, 0.07);
+  }
+  .terminal {
+    padding: 24px 32px 26px;
+    font-size: 20px;
+    line-height: 26px;
+    font-weight: 500;
+    white-space: pre;
+    overflow: hidden;
+    font-variant-ligatures: none;
+  }
+  .promptline { color: var(--dim); }
+  .promptline .ps1 { color: var(--green); font-weight: 700; }
+  .promptline .cmd { color: var(--white); }
+  .promptline .arg { color: var(--neon); }
+  .neon { color: var(--neon); }
+  .green { color: var(--green); }
+  .pale { color: var(--pale); }
+  .dim { color: var(--dim); }
+  .grid { color: var(--grid); }
+  .cyan { color: var(--cyan); }
+  .white { color: var(--white); }
+  .b { font-weight: 700; }
+  .glow { text-shadow: 0 0 14px rgba(57, 255, 20, 0.35); }
+  .glow-soft { text-shadow: 0 0 10px rgba(0, 232, 140, 0.28); }
+  .l0 { color: rgb(57, 255, 20); text-shadow: 0 0 16px rgba(57, 255, 20, 0.42); }
+  .l1 { color: rgb(46, 250, 3); text-shadow: 0 0 15px rgba(46, 250, 3, 0.38); }
+  .l2 { color: rgb(34, 245, 20); text-shadow: 0 0 14px rgba(34, 245, 20, 0.34); }
+  .l3 { color: rgb(23, 240, 36); text-shadow: 0 0 13px rgba(23, 240, 36, 0.3); }
+  .l4 { color: rgb(11, 235, 54); text-shadow: 0 0 12px rgba(11, 235, 54, 0.28); }
+  .l5 { color: rgb(0, 230, 70); text-shadow: 0 0 12px rgba(0, 230, 70, 0.26); }
+  .between { display: flex; justify-content: space-between; width: 100%; }
+  .caption {
+    margin-top: 22px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 17px;
+    letter-spacing: 0.03em;
+    color: #79b497;
+    white-space: nowrap;
+  }
+  .caption .repo { color: var(--neon); font-weight: 700; }
+  .caption .sep { color: var(--grid); }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="window">
+    <div class="titlebar">
+      <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+      <div class="title"><b>porthos</b> — zoko@dev: ~</div>
+      <div class="tab-badge">ES · v0.1.1</div>
+    </div>
+    <div class="terminal">
+<span class="promptline"><span class="ps1">➜</span>  <span class="cmd">porthos</span> <span class="arg">--lang es</span></span>
+<span class="l0 b">  ██████╗  ██████╗ ██████╗ ████████╗██╗  ██╗ ██████╗ ███████╗</span>
+<span class="l1 b">  ██╔══██╗██╔═══██╗██╔══██╗╚══██╔══╝██║  ██║██╔═══██╗██╔════╝</span>
+<span class="l2 b">  ██████╔╝██║   ██║██████╔╝   ██║   ███████║██║   ██║███████╗</span>
+<span class="l3 b">  ██╔═══╝ ██║   ██║██╔══██╗   ██║   ██╔══██║██║   ██║╚════██║</span>
+<span class="l4 b">  ██║     ╚██████╔╝██║  ██║   ██║   ██║  ██║╚██████╔╝███████║</span>
+<span class="l5 b">  ╚═╝      ╚═════╝ ╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝ ╚══════╝</span>
+
+<span class="between"><span class="pale b">  ¿qué se está comiendo tus puertos?</span><span class="dim">v0.1.1</span></span>
+
+<span class="neon b">  ▸</span> <span class="pale b">6</span> <span class="dim">escuchando</span> <span class="grid b">·</span> <span class="pale b">6</span> <span class="dim">procesos</span>
+
+<span class="green b">  PUERTO  PROTO  BIND                PID  PROCESO         </span>
+<span class="grid">  ──────  ─────  ─────────────────  ────  ────────────────</span>
+<span class="neon b">  3000</span>  <span class="green b">TCP  </span>  <span class="pale">0.0.0.0:3000     </span>  <span class="pale">8421</span>  <span class="white">node.exe        </span>
+<span class="neon b">  5173</span>  <span class="green b">TCP  </span>  <span class="pale">127.0.0.1:5173   </span>  <span class="pale">7712</span>  <span class="white">node.exe        </span>
+<span class="neon b">  5432</span>  <span class="green b">TCP  </span>  <span class="pale">127.0.0.1:5432   </span>  <span class="pale">4210</span>  <span class="white">postgres.exe    </span>
+<span class="neon b">  6379</span>  <span class="green b">TCP  </span>  <span class="pale">127.0.0.1:6379   </span>  <span class="pale">6150</span>  <span class="white">redis-server.exe</span>
+<span class="neon b">  8080</span>  <span class="green b">TCP  </span>  <span class="pale">192.168.1.24:8080</span>  <span class="pale">9930</span>  <span class="white">demo.exe        </span>
+<span class="neon b">  5353</span>  <span class="cyan b">UDP  </span>  <span class="pale">0.0.0.0:5353     </span>  <span class="pale">2812</span>  <span class="white">svchost.exe     </span>
+
+<span class="neon b">  ▸</span> <span class="green b">porthos &lt;port&gt;</span>  <span class="dim">inspecciona</span>    <span class="green b">porthos kill &lt;port&gt;</span>  <span class="dim">líbralo</span>
+
+<span class="promptline"><span class="ps1">➜</span>  <span class="cmd">porthos</span> <span class="arg">--lang es</span> <span class="white">3000</span></span>
+<span class="grid">  ┌─</span><span class="neon b glow"> PUERTO 3000 </span><span class="grid">────────────────────────────────────────────────────────────────────────┐</span>
+<span class="grid">  │</span>                                                                                      <span class="grid">│</span>
+<span class="grid">  │</span>  <span class="green b">CONEXIONES</span>                                                                          <span class="grid">│</span>
+<span class="grid">  │</span>  <span class="neon">▸</span> <span class="pale b">0.0.0.0:3000</span>  <span class="green b">TCP  </span>  <span class="neon">LISTEN     </span>                                                  <span class="grid">│</span>
+<span class="grid">  │</span>                                                                                      <span class="grid">│</span>
+<span class="grid">  │</span>  <span class="green b">PROCESO</span>                                                                             <span class="grid">│</span>
+<span class="grid">  │</span>  <span class="dim">pid    </span> <span class="pale b">8421</span>                                                                        <span class="grid">│</span>
+<span class="grid">  │</span>  <span class="dim">nombre </span> <span class="pale">node.exe</span>                                                                    <span class="grid">│</span>
+<span class="grid">  │</span>  <span class="dim">ruta   </span> <span class="dim">C:\Program Files\nodejs\node.exe</span>                                            <span class="grid">│</span>
+<span class="grid">  │</span>                                                                                      <span class="grid">│</span>
+<span class="grid">  └──────────────────────────────────────────────────────────────────────────────────────┘</span>
+
+<span class="neon b">  ▸</span> <span class="dim">líbralo:</span>  <span class="green b glow-soft">porthos kill 3000</span>
+    </div>
+  </div>
+  <div class="caption">
+    <span class="repo">github.com/zai14bro-lgtm/porthos</span>
+    <span class="sep">│</span>
+    <span>Rust puro · cero dependencias · un solo binario</span>
+    <span class="sep">│</span>
+    <span class="neon">vibe coded</span>
+  </div>
+</div>
+</body>
+</html>
