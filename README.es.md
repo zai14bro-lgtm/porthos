@@ -115,6 +115,8 @@ mv porthos-linux-x86_64 ~/.local/bin/porthos
 
 En Windows, pon `porthos.exe` en una carpeta que esté en tu `PATH`.
 
+> **Nota Alpine / musl:** el binario de Linux está compilado contra glibc. En Alpine, instala antes las librerías de compatibilidad: `apk add gcompat libgcc`.
+
 > **Nota Windows:** los binarios no están firmados. Si Windows los bloquea, es Smart App Control / tu antivirus siendo precavido, no una detección. Puedes clic derecho → *Propiedades* → *Desbloquear*, o permitirlo en tu antivirus. Compilar desde el código siempre es una opción.
 
 ### Desde el código

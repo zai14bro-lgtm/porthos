@@ -121,6 +121,8 @@ mv porthos-linux-x86_64 ~/.local/bin/porthos
 
 On Windows, drop `porthos.exe` in a folder that is on your `PATH`.
 
+> **Alpine / musl note:** the Linux binary is built against glibc. On Alpine, install the compatibility libs first: `apk add gcompat libgcc`.
+
 > **Windows note:** the binaries are unsigned. If Windows blocks the file, it is Smart App Control / your antivirus being cautious, not a detection. You can right-click the file → *Properties* → *Unblock*, or allow it in your security tool. Building from source is always an option.
 
 ### From source
