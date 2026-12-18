@@ -1,0 +1,7 @@
+/target
+/.vm
+porthos.exe
+porthos
+porthos-linux
+*.pdb
+*.o
